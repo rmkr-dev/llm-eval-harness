@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,27 @@ def _normalize_tags(raw: Any, case_name: str) -> list[str]:
     return [t.strip() for t in raw if t.strip()]
 
 
+def _normalize_metrics(raw: Any, case_name: str) -> list[str]:
+    if raw is None:
+        return ["exact_match"]
+    if not isinstance(raw, list) or not raw:
+        raise FixtureError(f"{case_name}/meta.json: metrics must be a non-empty list of strings")
+    normalized: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or not item.strip():
+            raise FixtureError(f"{case_name}/meta.json: metrics must be a non-empty list of strings")
+        normalized.append(item.strip())
+    return normalized
+
+
+def _normalize_case_id(raw: Any, case_name: str) -> str:
+    if raw is None:
+        return case_name
+    if not isinstance(raw, str) or not raw.strip():
+        raise FixtureError(f"{case_name}/meta.json: id must be a non-empty string")
+    return raw.strip()
+
+
 def _load_case(case_dir: Path, case_name: str) -> dict[str, Any] | None:
     expected_path = case_dir / "expected.txt"
     actual_path = case_dir / "actual.txt"
@@ -65,8 +87,8 @@ def _load_case(case_dir: Path, case_name: str) -> dict[str, Any] | None:
             raise FixtureError(f"{case_name}/meta.json: {exc}") from exc
         meta = {
             **raw,
-            "id": raw.get("id") or case_name,
-            "metrics": raw.get("metrics") or ["exact_match"],
+            "id": _normalize_case_id(raw.get("id"), case_name),
+            "metrics": _normalize_metrics(raw.get("metrics"), case_name),
             "tags": _normalize_tags(raw.get("tags"), case_name),
             "thresholds": thresholds,
         }
@@ -179,6 +201,9 @@ def main(
             click.echo(name)
         sys.exit(0)
 
+    if fail_under is not None and (not math.isfinite(fail_under) or not 0.0 <= fail_under <= 1.0):
+        raise click.BadParameter("must be between 0.0 and 1.0", param_hint="'--fail-under'")
+
     fixtures = Path(fixtures_dir).resolve()
     started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -249,7 +274,9 @@ def main(
 
     payload = render_report(report, report_format)
     if out_path:
-        Path(out_path).write_text(payload, encoding="utf-8")
+        out_file = Path(out_path)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(payload, encoding="utf-8")
         click.echo(f"Wrote {out_path}", err=True)
     else:
         click.echo(payload, nl=False)

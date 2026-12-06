@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
 from llm_eval_harness.cli import main
@@ -358,3 +359,38 @@ def test_bundled_fixtures_pass_in_all_formats():
             main, ["--fixtures", str(fixtures), "--require-actual", "--format", fmt]
         )
         assert result.exit_code == 0, (fmt, result.output)
+
+
+@pytest.mark.parametrize("bad_metrics", ["exact_match", [], 123, ["exact_match", 1], ["  "]])
+def test_invalid_metrics_type_exits_two(tmp_path, bad_metrics):
+    fixtures = tmp_path / "fixtures"
+    _write_case(fixtures, "bad", "x", "x", {"metrics": bad_metrics})
+    result, _ = _run(tmp_path, fixtures)
+    assert result.exit_code == 2
+    assert "metrics must be" in result.output
+
+
+@pytest.mark.parametrize("bad_id", [123, "   ", ["a"]])
+def test_invalid_id_type_exits_two(tmp_path, bad_id):
+    fixtures = tmp_path / "fixtures"
+    _write_case(fixtures, "bad", "x", "x", {"id": bad_id})
+    result, _ = _run(tmp_path, fixtures)
+    assert result.exit_code == 2
+    assert "id must be" in result.output
+
+
+@pytest.mark.parametrize("bad_val", ["-0.1", "1.5", "nan", "inf"])
+def test_invalid_fail_under_exits_two(tmp_path, bad_val):
+    fixtures = _make_fixtures(tmp_path, [("ok", "hello", "hello")])
+    result = CliRunner().invoke(main, ["--fixtures", str(fixtures), "--fail-under", bad_val])
+    assert result.exit_code == 2
+    assert "between 0.0 and 1.0" in result.output
+
+
+def test_out_creates_missing_parent_directories(tmp_path):
+    fixtures = _make_fixtures(tmp_path, [("ok", "hello", "hello")])
+    nested_out = tmp_path / "nested" / "dir" / "report.json"
+    result = CliRunner().invoke(main, ["--fixtures", str(fixtures), "--out", str(nested_out)])
+    assert result.exit_code == 0
+    assert nested_out.is_file()
+    assert json.loads(nested_out.read_text(encoding="utf-8"))["summary"]["passed"] == 1

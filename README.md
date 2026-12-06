@@ -26,13 +26,13 @@ Flags:
 | Flag | Description |
 |------|-------------|
 | `--fixtures` | Directory of fixture case subdirectories (default: `fixtures`) |
-| `--out` | Write the report to this path (stdout if omitted) |
+| `--out` | Write the report to this path, creating parent directories if needed (stdout if omitted) |
 | `--format` / `-f` | Report format: `json` (default), `markdown`, or `junit` |
 | `--require-actual` | Fail cases missing `actual.txt` instead of skipping |
 | `--case` / `-c` | Only run named case ids (directory names); repeatable |
 | `--tag` / `-t` | Only run cases whose `meta.json` `tags` include this tag; repeatable (any match) |
 | `--list-metrics` | Print registered metric names one per line and exit |
-| `--fail-under` | Exit 1 if summary `pass_rate` is below this float (0.0–1.0) |
+| `--fail-under` | Exit 1 if summary `pass_rate` is below this float in `0.0`–`1.0` (exits 2 if out of range) |
 
 Examples:
 
